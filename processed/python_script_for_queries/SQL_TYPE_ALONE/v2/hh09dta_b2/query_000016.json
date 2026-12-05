@@ -1,0 +1,130 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_inr"
+    },
+    {
+      "id": "n2",
+      "operation": "filter",
+      "input": "n1",
+      "conditions": [
+        {
+          "column": "inr02j",
+          "operator": "=",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "groupby",
+      "input": "n2",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "n_prod_members"
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "operation": "select",
+      "input": "n3",
+      "columns": [
+        "folio"
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n6",
+      "operation": "groupby",
+      "input": "n5",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "ls",
+          "function": "count",
+          "alias": "n_members"
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "operation": "semi_join",
+      "left_input": "n6",
+      "right_input": "n4",
+      "left_on": "folio",
+      "right_on": "folio"
+    },
+    {
+      "id": "n8",
+      "operation": "groupby",
+      "input": "n7",
+      "by": [
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "n_qualifying_households"
+        }
+      ]
+    },
+    {
+      "id": "n9",
+      "operation": "filter",
+      "input": "n8",
+      "conditions": [
+        {
+          "column": "n_qualifying_households",
+          "operator": ">=",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "operation": "groupby",
+      "input": "n8",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "n_qualifying_households",
+          "function": "mean",
+          "alias": "avg_state_qualifying_households"
+        }
+      ]
+    },
+    {
+      "id": "n11",
+      "operation": "scalar_filter",
+      "input": "n9",
+      "column": "n_qualifying_households",
+      "operator": ">",
+      "scalar_input": "n10",
+      "scalar_column": "avg_state_qualifying_households"
+    },
+    {
+      "id": "n12",
+      "operation": "sort",
+      "input": "n11",
+      "by": "n_qualifying_households",
+      "ascending": false
+    }
+  ],
+  "output": "n12"
+}

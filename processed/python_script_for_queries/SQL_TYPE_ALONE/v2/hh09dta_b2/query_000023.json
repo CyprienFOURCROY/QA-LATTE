@@ -1,0 +1,169 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_ah"
+    },
+    {
+      "id": "n2",
+      "operation": "filter",
+      "input": "n1",
+      "conditions": [
+        {
+          "column": "ah03m",
+          "operator": "=",
+          "value": 1
+        },
+        {
+          "column": "ah04m_1",
+          "operator": "=",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "select",
+      "input": "n2",
+      "columns": [
+        "folio",
+        "ah04m_2"
+      ]
+    },
+    {
+      "id": "n4",
+      "operation": "groupby",
+      "input": "n3",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "ah04m_2",
+          "function": "max",
+          "alias": "poultry_value"
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n6",
+      "operation": "groupby",
+      "input": "n5",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "edad",
+          "function": "count",
+          "alias": "member_count"
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "operation": "join",
+      "left_input": "n4",
+      "right_input": "n6",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n8",
+      "operation": "scan",
+      "table": "ii_in"
+    },
+    {
+      "id": "n9",
+      "operation": "filter",
+      "input": "n8",
+      "conditions": [
+        {
+          "column": "in03a",
+          "operator": "=",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "operation": "select",
+      "input": "n9",
+      "columns": [
+        "folio"
+      ]
+    },
+    {
+      "id": "n11",
+      "operation": "semi_join",
+      "left_input": "n7",
+      "right_input": "n10",
+      "left_on": "folio",
+      "right_on": "folio"
+    },
+    {
+      "id": "n12",
+      "operation": "groupby",
+      "input": "n11",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "poultry_value",
+          "function": "mean",
+          "alias": "avg_poultry_value_liconsa"
+        }
+      ]
+    },
+    {
+      "id": "n13",
+      "operation": "scalar_filter",
+      "input": "n7",
+      "column": "poultry_value",
+      "operator": ">",
+      "scalar_input": "n12",
+      "scalar_column": "avg_poultry_value_liconsa"
+    },
+    {
+      "id": "n14",
+      "operation": "groupby",
+      "input": "n13",
+      "by": [
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "hh_count_above_avg_liconsa"
+        },
+        {
+          "column": "poultry_value",
+          "function": "mean",
+          "alias": "mean_poultry_value_above_avg_liconsa"
+        }
+      ]
+    },
+    {
+      "id": "n15",
+      "operation": "sort",
+      "input": "n14",
+      "by": "mean_poultry_value_above_avg_liconsa",
+      "ascending": false
+    },
+    {
+      "id": "n16",
+      "operation": "limit",
+      "input": "n15",
+      "n": 10
+    }
+  ],
+  "output": "n16"
+}

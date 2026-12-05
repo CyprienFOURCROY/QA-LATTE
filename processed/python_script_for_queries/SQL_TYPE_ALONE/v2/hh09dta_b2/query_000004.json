@@ -1,0 +1,156 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_nna"
+    },
+    {
+      "id": "n2",
+      "operation": "filter",
+      "input": "n1",
+      "conditions": [
+        {
+          "column": "nna01",
+          "operator": "=",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n4",
+      "operation": "groupby",
+      "input": "n3",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "ls",
+          "function": "count",
+          "alias": "household_n_members"
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "semi_join",
+      "left_input": "n4",
+      "right_input": "n2",
+      "left_on": "folio",
+      "right_on": "folio"
+    },
+    {
+      "id": "n6",
+      "operation": "scan",
+      "table": "ii_ah"
+    },
+    {
+      "id": "n7",
+      "operation": "filter",
+      "input": "n6",
+      "conditions": [
+        {
+          "column": "ah03g",
+          "operator": "=",
+          "value": 1.0
+        },
+        {
+          "column": "ah04g_1",
+          "operator": "=",
+          "value": 1.0
+        },
+        {
+          "column": "ah04g_2",
+          "operator": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "operation": "join",
+      "left_input": "n7",
+      "right_input": "n5",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n9",
+      "operation": "groupby",
+      "input": "n8",
+      "by": [
+        "ii_portad.ent",
+        "ii_ah.folio"
+      ],
+      "aggregations": [
+        {
+          "column": "ii_ah.ah04g_2",
+          "function": "sum",
+          "alias": "household_domestic_value"
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "operation": "groupby",
+      "input": "n9",
+      "by": [
+        "ii_portad.ent"
+      ],
+      "aggregations": [
+        {
+          "column": "household_domestic_value",
+          "function": "mean",
+          "alias": "state_avg_household_domestic_value"
+        }
+      ]
+    },
+    {
+      "id": "n11",
+      "operation": "groupby",
+      "input": "n10",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "state_avg_household_domestic_value",
+          "function": "mean",
+          "alias": "national_avg_of_state_avgs"
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "operation": "scalar_filter",
+      "input": "n10",
+      "column": "state_avg_household_domestic_value",
+      "operator": ">",
+      "scalar_input": "n11",
+      "scalar_column": "national_avg_of_state_avgs"
+    },
+    {
+      "id": "n13",
+      "operation": "sort",
+      "input": "n12",
+      "by": "state_avg_household_domestic_value",
+      "ascending": false
+    },
+    {
+      "id": "n14",
+      "operation": "select",
+      "input": "n13",
+      "columns": [
+        "ii_portad.ent",
+        "state_avg_household_domestic_value"
+      ]
+    }
+  ],
+  "output": "n14"
+}

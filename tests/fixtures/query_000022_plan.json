@@ -1,0 +1,24 @@
+{
+  "nodes": [
+    {"id": "n1", "operation": "scan", "table": "ii_portad"},
+    {"id": "n2", "operation": "filter", "input": "n1", "conditions": [{"column": "edad", "operator": ">=", "value": 18.0}]},
+    {"id": "n3", "operation": "groupby", "input": "n2", "by": ["folio"], "aggregations": [{"column": "ls", "function": "count", "alias": "adult_count"}]},
+    {"id": "n4", "operation": "filter", "input": "n1", "conditions": [{"column": "ent", "operator": "=", "value": 20.0}]},
+    {"id": "n5", "operation": "scan", "table": "ii_vlh"},
+    {"id": "n6", "operation": "semi_join", "left_input": "n5", "right_input": "n4", "left_on": "folio", "right_on": "folio"},
+    {"id": "n7", "operation": "filter", "input": "n6", "conditions": [{"column": "vlh01k", "operator": "in", "value": [1.0, 2.0, 3.0, 4.0]}]},
+    {"id": "n8", "operation": "join", "left_input": "n7", "right_input": "n3", "left_on": "folio", "right_on": "folio", "join_type": "inner"},
+    {"id": "n9", "operation": "scan", "table": "ii_crh"},
+    {"id": "n10", "operation": "join", "left_input": "n8", "right_input": "n9", "left_on": "folio", "right_on": "folio", "join_type": "inner"},
+    {"id": "n11", "operation": "filter", "input": "n10", "conditions": [{"column": "ii_crh.crh04_1", "operator": "=", "value": 1.0}]},
+    {"id": "n12", "operation": "groupby", "input": "n11", "by": [], "aggregations": [{"column": "ii_crh.crh04_2", "function": "mean", "alias": "overall_mean_debt"}]},
+    {"id": "n13", "operation": "scalar_filter", "input": "n11", "column": "ii_crh.crh04_2", "operator": ">", "scalar_input": "n12", "scalar_column": "overall_mean_debt"},
+    {"id": "n14", "operation": "groupby", "input": "n13", "by": ["ii_vlh.vlh01k"], "aggregations": [
+      {"column": "ii_vlh.folio", "function": "count", "alias": "n_households_above_mean_debt"},
+      {"column": "ii_crh.crh04_2", "function": "mean", "alias": "avg_debt_above_mean"},
+      {"column": "adult_count", "function": "mean", "alias": "mean_adult_count"}]},
+    {"id": "n15", "operation": "sort", "input": "n14", "by": "avg_debt_above_mean", "ascending": false},
+    {"id": "n16", "operation": "select", "input": "n15", "columns": ["ii_vlh.vlh01k", "n_households_above_mean_debt", "avg_debt_above_mean", "mean_adult_count"]}
+  ],
+  "output": "n16"
+}

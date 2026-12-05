@@ -1,0 +1,82 @@
+# QA-LATTE fork: full pipeline, version 2 (one structural bias per query,
+# rotating having -> scalar_filter -> multi_join -> nested_aggregation ->
+# join_fanout). Needs API_KEY in .env. Outputs go to processed/ (created on
+# the first run).
+
+# 1. Generate queries: plan (LLM) -> checks -> code and question (rules)
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_Generation.py --version 2 --n-queries 5
+
+# 2. Check each script matches its stored plan and runs
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_Check_Code.py --version 2
+
+# 3. Gold answers
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_creating_gold_answer.py --version 2
+
+# 4. Browse the benchmark
+python3 viewer/app.py   # http://127.0.0.1:5057
+
+# 5. Evaluate an agent. Two runners, same harness (evaluation/semeval_harness.py):
+#    - generate_and_execute_semeval.py: SemEval-8 ITUNLP with its repair loop
+#      (--max-retries, default 2), label SEMEVAL8_<MODEL>;
+#    - generate_and_execute_baseline_one_prompt.py: one prompt, no repair,
+#      label BASELINE_ONE_PROMPT_<MODEL>. Every run below (before 2026-12-11)
+#      was made this way.
+#    - generate_and_execute_loop_error_itunlp.py: the one-prompt baseline +
+#      ITUNLP's error-feedback loop (src/model/LOOP_ERROR_ITUNLP/,
+#      --max-retries, default 2), label LOOP_ERROR_ITUNLP_<MODEL>.
+#    --model gpt-4.1 -> ..._GPT_4.1. gpt-4.1-nano is deprecated on the OpenAI API.
+#    Open models via Hugging Face Inference Providers: pass a MODEL_* name
+#    from .env (needs HF_TOKEN, HF_BASE_URL), e.g. MODEL_QWEN_9B
+#    (Qwen/Qwen3.5-9B) -> ..._QWEN3.5_9B. HF_MAX_TOKENS (default
+#    262144, the full context) caps thinking + answer.
+python3 evaluation/generate_and_execute_semeval.py --version 3 --model Qwen/Qwen3.5-9B --workers 8   # -> SEMEVAL8_QWEN3.5_9B
+python3 evaluation/generate_and_execute_baseline_one_prompt.py --version 2 --model gpt-5
+python3 evaluation/generate_and_execute_baseline_one_prompt.py --version 2 --model MODEL_QWEN_9B
+
+python3 evaluation/compare_answers.py \
+  --version 2 \
+  --question-type SQL_TYPE_ALONE \
+  --model-name BASELINE_ONE_PROMPT_GPT_5 \
+  --dataset hh09dta_b2
+
+python3 evaluation/compute_metrics.py \
+  --version 2 \
+  --question-type SQL_TYPE_ALONE \
+  --model-name BASELINE_ONE_PROMPT_GPT_5 \
+  --dataset hh09dta_b2
+
+# v4 (active): count_column bias + one imposed column per extra table
+# (code: src/pipeline/SQL_TYPE_ALONE/versions/v4/, overview versions/README.md)
+# v4 reads the tables without `ls` (raw_data/hh09dta_b2/no_ls/); (re)build it with:
+python3 src/pipeline/SQL_TYPE_ALONE/versions/v4/build_data.py --force
+# re-phrase the stored v4 questions after a wording change (preview with --dry-run):
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_Regenerate_Questions.py --version 4 --dry-run
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_Generation.py --version 4 --n-queries 5
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_Check_Code.py --version 4
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_creating_gold_answer.py --version 4
+
+# v3 (closed, 400 queries): plans by Qwen/Qwen3.6-27B, judge google/gemma-4-31B-it (HF_TOKEN in .env)
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_Check_Code.py --version 3
+python3 src/pipeline/SQL_TYPE_ALONE/SQL_TYPE_creating_gold_answer.py --version 3
+python3 evaluation/generate_and_execute_baseline_one_prompt.py --version 3 --model gpt-5
+python3 evaluation/compare_answers.py --version 3 --question-type SQL_TYPE_ALONE \
+  --model-name BASELINE_ONE_PROMPT_GPT_5 --dataset hh09dta_b2          # judge: gemma-4-31B-it
+python3 evaluation/generate_and_execute_baseline_one_prompt.py --version 3 --model openai/gpt-oss-120b --workers 5
+python3 evaluation/compare_answers.py --version 3 --question-type SQL_TYPE_ALONE \
+  --model-name BASELINE_ONE_PROMPT_GPT_OSS_120B --dataset hh09dta_b2
+python3 evaluation/generate_and_execute_baseline_one_prompt.py --version 3 --model openai/gpt-oss-20b --workers 5
+python3 evaluation/compare_answers.py --version 3 --question-type SQL_TYPE_ALONE \
+  --model-name BASELINE_ONE_PROMPT_GPT_OSS_20B --dataset hh09dta_b2
+# Llama-3.1-8B (not a reasoning model: cap the answer, providers serve 131k context)
+python3 evaluation/generate_and_execute_baseline_one_prompt.py --version 3 --model meta-llama/Llama-3.1-8B-Instruct --workers 5 --max-tokens 8192
+python3 evaluation/compare_answers.py --version 3 --question-type SQL_TYPE_ALONE \
+  --model-name BASELINE_ONE_PROMPT_LLAMA_3.1_8B_INSTRUCT --dataset hh09dta_b2
+python3 evaluation/generate_and_execute_loop_error_itunlp.py --version 3 --model meta-llama/Llama-3.1-8B-Instruct --workers 5 --max-tokens 8192
+python3 evaluation/compare_answers.py --version 3 --question-type SQL_TYPE_ALONE \
+  --model-name LOOP_ERROR_ITUNLP_LLAMA_3.1_8B_INSTRUCT --dataset hh09dta_b2
+python3 evaluation/generate_and_execute_baseline_one_prompt.py --version 3 --model Qwen/Qwen3.5-9B --workers 8
+python3 evaluation/compare_answers.py --version 3 --question-type SQL_TYPE_ALONE \
+  --model-name BASELINE_ONE_PROMPT_QWEN3.5_9B --dataset hh09dta_b2
+python3 evaluation/generate_and_execute_baseline_one_prompt.py --version 3 --model Qwen/Qwen3.5-9B --thinking off --hf-provider parasail --workers 8
+python3 evaluation/compare_answers.py --version 3 --question-type SQL_TYPE_ALONE \
+  --model-name BASELINE_ONE_PROMPT_QWEN3.5_9B_NOTHINK --dataset hh09dta_b2

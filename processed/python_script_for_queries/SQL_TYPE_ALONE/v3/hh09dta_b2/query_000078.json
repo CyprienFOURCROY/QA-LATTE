@@ -1,0 +1,121 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n2",
+      "operation": "groupby",
+      "input": "n1",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "edad",
+          "function": "mean",
+          "alias": "avg_edad_hh"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "scan",
+      "table": "ii_in"
+    },
+    {
+      "id": "n4",
+      "operation": "join",
+      "left_input": "n2",
+      "right_input": "n3",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n5",
+      "operation": "scan",
+      "table": "ii_crh"
+    },
+    {
+      "id": "n6",
+      "operation": "join",
+      "left_input": "n4",
+      "right_input": "n5",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n7",
+      "operation": "filter",
+      "input": "n6",
+      "conditions": [
+        {
+          "column": "crh02_1",
+          "operator": "=",
+          "value": 1
+        },
+        {
+          "column": "in01b_1",
+          "operator": "=",
+          "value": 1
+        },
+        {
+          "column": "crh02_2",
+          "operator": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "operation": "groupby",
+      "input": "n7",
+      "by": [
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "crh02_2",
+          "function": "sum",
+          "alias": "total_debt_by_state"
+        },
+        {
+          "column": "avg_edad_hh",
+          "function": "mean",
+          "alias": "state_avg_age"
+        }
+      ]
+    },
+    {
+      "id": "n9",
+      "operation": "filter",
+      "input": "n8",
+      "conditions": [
+        {
+          "column": "state_avg_age",
+          "operator": ">",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "operation": "sort",
+      "input": "n9",
+      "by": "total_debt_by_state",
+      "ascending": false
+    },
+    {
+      "id": "n11",
+      "operation": "limit",
+      "input": "n10",
+      "n": 5
+    }
+  ],
+  "output": "n11"
+}

@@ -1,0 +1,124 @@
+--- before_fix2/question_from_plan.py	2026-11-26 16:02:25
++++ src/model/Corelatte/QueryGeneration/SQL_TYPE_ALONE/question_from_plan.py	2026-11-26 16:06:05
+@@ -58,7 +58,10 @@
+     "<=": "at most",
+     "=": "exactly",
+ }
+-FUNCTION_WORDS = {"sum": "total", "mean": "average", "min": "lowest", "max": "highest"}
++# Aggregation words. They must differ from the ranking words of sort/top-n
++# ("highest"/"lowest"): a max under a descending sort used to read "the
++# highest highest ...".
++FUNCTION_WORDS = {"sum": "total", "mean": "average", "min": "minimum", "max": "maximum"}
+ 
+ 
+ def _fmt_number(value: Any) -> str:
+@@ -172,6 +175,7 @@
+     entity: str | None = None            # its groups' entity, e.g. "household"
+     is_count: bool = False
+     same: str = ""                       # name at the same grain (defaults to noun)
++    aggregated: bool = True              # False: a raw value passed through one row per group
+ 
+ 
+ @dataclass(frozen=True)
+@@ -676,6 +680,7 @@
+             missing = self.missing(column, source)
+             counted = None
+             same = ""
++            aggregated = True
+             # count is never missing; min/max/mean of only-missing values is.
+             # sum is not: pandas sums only-missing values to 0.
+             self.may_be_missing[aggregation.alias] = missing and fn in {"min", "max", "mean"}
+@@ -703,7 +708,16 @@
+                 word = FUNCTION_WORDS[fn]
+                 inner = self.measures[column.name]
+                 note = " (ignoring missing values)" if missing else ""
+-                noun = f"{word}, across {src_full}, of the {inner.per}{note}"
++                # Groups of an entity: the inner value is per entity, say so
++                # ("of the household's total ...", not a total per state).
++                inner_per = inner.per
++                # (Not for a raw value passed through one row per group.)
++                if (
++                    source.entity and inner.aggregated and "their " not in inner_per
++                    and not inner_per.endswith(f" per {source.entity}")
++                ):
++                    inner_per = f"{source.entity}'s {inner_per}"
++                noun = f"{word}, across {src_full}, of the {inner_per}{note}"
+                 short = f"{word} {inner.short} per {source.singular}"
+                 per = noun
+                 ref = noun if whole else _with_key(noun, per_key)
+@@ -717,6 +731,7 @@
+                 # The per-group value is the column itself.
+                 ref = name
+                 same = name
++                aggregated = not column.is_raw and self.measures[column.name].aggregated
+             else:
+                 word = FUNCTION_WORDS[fn]
+                 # pandas skips missing values; for a sum that means they count as 0.
+@@ -750,7 +765,7 @@
+             self.measures[aggregation.alias] = _Measure(
+                 noun, short, per, counted, src_full, source.plural, ref=ref, owner=node.id,
+                 keys=frozenset() if whole else frozenset(q for k in keys for q in sorted(k.qualified_names)[:1]),
+-                entity=group_entity, is_count=fn == "count", same=same,
++                entity=group_entity, is_count=fn == "count", same=same, aggregated=aggregated,
+             )
+ 
+         notes = [
+@@ -802,6 +817,8 @@
+         scalar = self.col(node.scalar_input, resolved["scalar_column"])
+         word = COMPARISON_WORDS[node.operator]
+         scalar_text = self.text(scalar, full=True, target=self.sets[node.scalar_input])
++        if not scalar.is_raw:
++            scalar_text = self._scalar_scope(node, scalar, scalar_text)
+         scalar_text = scalar_text if scalar.is_raw else f"the {scalar_text}"
+ 
+         clause = self.attach(column, source, f"whose {self.text(column, target=source)} is {word} {scalar_text}")
+@@ -809,6 +826,49 @@
+         self.sets[node.id] = replace(
+             source, mods=source.mods + [_Mod(clause, clause)], not_missing=source.not_missing | present
+         )
++
++    def _scalar_scope(self, node, scalar: ColumnInfo, text: str) -> str:
++        """Say when the scalar is computed before a filter of the filtered set.
++
++        E.g. HAVING: n9 = filter(n8, count >= 5), n10 = mean over n8,
++        n11 = scalar_filter(n9, count > n10). "with at least 5 ... and greater
++        than the average" reads as if the average were taken after the
++        ">= 5" filter; it is not.
++        """
++        measure = self.measures[scalar.name]
++        whole = self.nodes.get(measure.owner)
++        if whole is None or whole.operation != "groupby" or whole.by:
++            return text
++        base = whole.input
++        # Walk from the filtered set back to the scalar's input through steps
++        # that keep the same rows' identity, collecting the filters on the way.
++        skipped, current = [], node.input
++        while current != base:
++            step = self.nodes[current]
++            if step.operation in {"filter", "scalar_filter"}:
++                skipped.append(current)
++            elif step.operation not in {"sort", "select"}:
++                return text
++            current = step.input
++        if not skipped:
++            return text
++        before = self.sets[base].mods
++        conditions = [m.short for m in self.sets[skipped[0]].mods if m not in before]
++        if not conditions:
++            return text
++        label = _join_words([f'"{c}"' for c in conditions])
++        condition = "condition" if len(conditions) == 1 else "conditions"
++        scope = f"computed over all {measure.src} (before applying the {label} {condition})"
++        if f", across {measure.src}," in text:
++            return text.replace(f", across {measure.src},", f", {scope},", 1)
++        if f"(computed over all {measure.src}" in text:
++            # Already parenthesised: "(computed over all X, before applying ...)".
++            return text.replace(
++                f"computed over all {measure.src}",
++                f"computed over all {measure.src}, before applying the {label} {condition}",
++                1,
++            )
++        return f"{text} ({scope})"
+ 
+     # -- the question ------------------------------------------------------
+ 

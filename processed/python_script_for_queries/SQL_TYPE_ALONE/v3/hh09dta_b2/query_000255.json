@@ -1,0 +1,153 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n2",
+      "operation": "groupby",
+      "input": "n1",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "edad",
+          "function": "mean",
+          "alias": "avg_age_hh"
+        },
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "hh_size"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "scan",
+      "table": "ii_crh"
+    },
+    {
+      "id": "n4",
+      "operation": "filter",
+      "input": "n3",
+      "conditions": [
+        {
+          "column": "crh02_1",
+          "operator": "=",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "groupby",
+      "input": "n4",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "crh02_2",
+          "function": "sum",
+          "alias": "total_debt"
+        }
+      ]
+    },
+    {
+      "id": "n6",
+      "operation": "scan",
+      "table": "ii_vlh"
+    },
+    {
+      "id": "n7",
+      "operation": "filter",
+      "input": "n6",
+      "conditions": [
+        {
+          "column": "vlh04",
+          "operator": "!=",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "operation": "groupby",
+      "input": "n7",
+      "by": [
+        "folio",
+        "vlh04"
+      ],
+      "aggregations": [
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "vlh_count"
+        }
+      ]
+    },
+    {
+      "id": "n9",
+      "operation": "join",
+      "left_input": "n2",
+      "right_input": "n5",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n10",
+      "operation": "join",
+      "left_input": "n9",
+      "right_input": "n8",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n11",
+      "operation": "groupby",
+      "input": "n10",
+      "by": [
+        "ent",
+        "vlh04"
+      ],
+      "aggregations": [
+        {
+          "column": "total_debt",
+          "function": "mean",
+          "alias": "avg_debt"
+        },
+        {
+          "column": "avg_age_hh",
+          "function": "mean",
+          "alias": "avg_age_state"
+        },
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "n_households"
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "operation": "sort",
+      "input": "n11",
+      "by": "avg_debt",
+      "ascending": false
+    },
+    {
+      "id": "n13",
+      "operation": "limit",
+      "input": "n12",
+      "n": 10
+    }
+  ],
+  "output": "n13"
+}

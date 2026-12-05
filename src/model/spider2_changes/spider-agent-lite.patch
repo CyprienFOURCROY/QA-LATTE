@@ -1,0 +1,153 @@
+diff --git a/methods/spider-agent-lite/run.py b/methods/spider-agent-lite/run.py
+index 20cb469e..d1069a52 100644
+--- a/methods/spider-agent-lite/run.py
++++ b/methods/spider-agent-lite/run.py
+@@ -151,7 +151,8 @@ def test(
+             task_config['type'] = 'Bigquery'
+         elif task_config["instance_id"].startswith("local"):
+             task_type = 'local'
+-            task_config['type'] = 'Local'
++            # CoReLaTTe: "local_pandas*" ids run the pandas ablation (see src/model/Spider2/CHANGES.md)
++            task_config['type'] = 'LocalPandas' if task_config["instance_id"].startswith("local_pandas") else 'Local'
+         elif task_config["instance_id"].startswith("sf"):
+             task_type = 'sf'
+             task_config['type'] = 'Snowflake'
+diff --git a/methods/spider-agent-lite/spider_agent/agent/action.py b/methods/spider-agent-lite/spider_agent/agent/action.py
+index 16a9e521..65e969de 100644
+--- a/methods/spider-agent-lite/spider_agent/agent/action.py
++++ b/methods/spider-agent-lite/spider_agent/agent/action.py
+@@ -121,8 +121,9 @@ print("Hello, world!")
+             return cls(code=code, filepath=remove_quote(filepath))
+         return None
+     
+-    def __repr__(self) -> str:
+-        return f"{self.__class__.__name__}(filepath='{self.filepath}':\n'''\n{self.code}\n''')"
++    # CoReLaTTe: removed a second __repr__ that overrode the one above and wrote
++    # past CreateFile actions into the history in a layout parse_action_from_text
++    # rejects (see src/model/Spider2/CHANGES.md).
+        
+ @dataclass
+ class EditFile(Action):
+diff --git a/methods/spider-agent-lite/spider_agent/agent/agents.py b/methods/spider-agent-lite/spider_agent/agent/agents.py
+index 70e8ec29..e2319f39 100644
+--- a/methods/spider-agent-lite/spider_agent/agent/agents.py
++++ b/methods/spider-agent-lite/spider_agent/agent/agents.py
+@@ -8,7 +8,7 @@ import uuid
+ from http import HTTPStatus
+ from io import BytesIO
+ from typing import Dict, List
+-from spider_agent.agent.prompts import BIGQUERY_SYSTEM, LOCAL_SYSTEM, DBT_SYSTEM, SNOWFLAKE_SYSTEM, REFERENCE_PLAN_SYSTEM
++from spider_agent.agent.prompts import BIGQUERY_SYSTEM, LOCAL_SYSTEM, DBT_SYSTEM, SNOWFLAKE_SYSTEM, REFERENCE_PLAN_SYSTEM, LOCAL_PANDAS_SYSTEM
+ from spider_agent.agent.action import Action, Bash, Terminate, CreateFile, EditFile, LOCAL_DB_SQL, BIGQUERY_EXEC_SQL, SNOWFLAKE_EXEC_SQL, BQ_GET_TABLES, BQ_GET_TABLE_INFO, BQ_SAMPLE_ROWS
+ from spider_agent.envs.spider_agent import Spider_Agent_Env
+ from spider_agent.agent.models import call_llm
+@@ -75,6 +75,10 @@ class PromptAgent:
+             self._AVAILABLE_ACTION_CLASSES = [Bash, Terminate, CreateFile, EditFile, LOCAL_DB_SQL]
+             action_space = "".join([action_cls.get_action_description() for action_cls in self._AVAILABLE_ACTION_CLASSES])
+             self.system_message = LOCAL_SYSTEM.format(work_dir=self.work_dir, action_space=action_space, task=self.instruction, max_steps=self.max_steps)
++        elif self.env.task_config['type'] == 'LocalPandas':  # CoReLaTTe: pandas ablation, see src/model/Spider2/CHANGES.md
++            self._AVAILABLE_ACTION_CLASSES = [Bash, Terminate, CreateFile, EditFile]
++            action_space = "".join([action_cls.get_action_description() for action_cls in self._AVAILABLE_ACTION_CLASSES])
++            self.system_message = LOCAL_PANDAS_SYSTEM.format(work_dir=self.work_dir, action_space=action_space, task=self.instruction, max_steps=self.max_steps)
+         elif self.env.task_config['type'] == 'DBT':
+             self._AVAILABLE_ACTION_CLASSES = [Bash, Terminate, CreateFile, EditFile, LOCAL_DB_SQL]
+             action_space = "".join([action_cls.get_action_description() for action_cls in self._AVAILABLE_ACTION_CLASSES])
+diff --git a/methods/spider-agent-lite/spider_agent/agent/models.py b/methods/spider-agent-lite/spider_agent/agent/models.py
+index cc095fd9..15bc1bf0 100644
+--- a/methods/spider-agent-lite/spider_agent/agent/models.py
++++ b/methods/spider-agent-lite/spider_agent/agent/models.py
+@@ -23,7 +23,8 @@ logger = logging.getLogger("api-llms")
+ def call_llm(payload):
+     model = payload["model"]
+     stop = ["Observation:","\n\n\n\n","\n \n \n"]
+-    if model.startswith("gpt"):
++    # CoReLaTTe: open-weight gpt-oss / Qwen / Llama ("meta-llama/..."; "Qwen/..." Hugging Face ids, not DashScope names) and Mistral API ids ("mistral-...") through an OpenAI-compatible endpoint (see src/model/Spider2/CHANGES.md)
++    if model.startswith("gpt") or model.startswith("openai/gpt-oss") or model.startswith("Qwen/") or model.startswith("meta-llama/") or model.startswith("mistral-"):
+         headers = {
+             "Content-Type": "application/json",
+             "Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"
+@@ -34,10 +35,16 @@ def call_llm(payload):
+         for i in range(3):
+             try:
+                 response = requests.post(
+-                            "https://api.openai.com/v1/chat/completions",
++                            os.environ.get("SPIDER_AGENT_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions",  # CoReLaTTe: endpoint override, default unchanged
+                             headers=headers,
+-                            json=payload
++                            json={**payload, "model": payload["model"] + os.environ.get("SPIDER_AGENT_MODEL_SUFFIX", "")}  # CoReLaTTe: provider pin (":deepinfra"), default unchanged
+                         )
++                # CoReLaTTe: with SPIDER_AGENT_RATE_LIMIT_WAITS=N, an HTTP 429 (provider rate limit) re-sends the same request every 10 s, up to N times, before it counts as a failed attempt; default 0 = upstream behaviour
++                waits = int(os.environ.get("SPIDER_AGENT_RATE_LIMIT_WAITS", "0"))
++                while response.status_code == 429 and waits > 0:
++                    waits -= 1
++                    time.sleep(10)
++                    response = requests.Session().send(response.request)
+                 output_message = response.json()['choices'][0]['message']['content']
+                 # logger.info(f"Input: \n{payload['messages']}\nOutput:{response}")
+                 return True, output_message
+diff --git a/methods/spider-agent-lite/spider_agent/agent/prompts.py b/methods/spider-agent-lite/spider_agent/agent/prompts.py
+index 6d98602f..b5c1ab19 100644
+--- a/methods/spider-agent-lite/spider_agent/agent/prompts.py
++++ b/methods/spider-agent-lite/spider_agent/agent/prompts.py
+@@ -118,6 +118,47 @@ The final result should be a final answer, not an .sql file, a calculation, an i
+ When you get the result.csv, think carefully—it may not be the correct answer.
+ 
+ 
++# RESPONSE FROMAT # 
++For each task input, your response should contain:
++1. One analysis of the task and the current environment, reasoning to determine the next action (prefix "Thought: ").
++2. One action string in the ACTION SPACE (prefix "Action: ").
++
++# EXAMPLE INTERACTION #
++Observation: ...(the output of last actions, as provided by the environment and the code output, you don't need to generate it)
++
++Thought: ...
++Action: ...
++
++################### TASK ###################
++Please Solve this task:
++{task}
++
++If there is a 'result.csv' in the initial folder, the format of your answer must match it.
++"""
++
++# CoReLaTTe: pandas ablation of LOCAL_SYSTEM. Only the SQL-specific sentences
++# are rewritten; see src/model/Spider2/CHANGES.md for the side-by-side diff.
++LOCAL_PANDAS_SYSTEM = """
++You are a data scientist proficient in Python and pandas. If there are other markdown files in the /workspace directory, you also need to read them, as they may contain useful information for answering your questions.
++You are starting in the {work_dir} directory, which contains all the data needed for your tasks. 
++You can only use the actions provided in the ACTION SPACE to solve the task. 
++For each step, you must output an Action; it cannot be empty. The maximum number of steps you can take is {max_steps}.
++Do not output an empty string! 
++Make sure you get valid results, not an empty file. Once the results are stored in `result.csv`, ensure the file contains answer. If it is empty or just table header, it means your Python code is incorrect!
++
++# ACTION SPACE #
++{action_space}
++
++# LocalStata-Pandas #
++First, run `ls` to identify the Stata (.dta) files, one per table, if there is a 'result.csv' in the initial folder, check it, the format of your answer must match it.
++Then explore the tables on your own; load each one with `pd.read_stata("<table>.dta")`. The code runs with pandas 2.3.3 and numpy 2.3.3.
++I recommend writing Python scripts with `CreateFile` and running them with `Bash` (`python script.py`) to explore the tables with pandas and obtain the final answer; the script should save the final table to `result.csv`.
++Make sure to fully explore the table's schema before writing the pandas code, otherwise your code may use many non-existent tables or columns.
++Be ready to write multiple Python scripts to find the correct answer. Once it makes sense, consider it resolved and terminate. 
++The final result should be a final answer, not a .py file, a calculation, an idea, or merely an intermediate step. If it's a table, save it as a CSV and provide the file name. Otherwise, terminate with the answer in text form, not the Python code.
++When you get the result.csv, think carefully—it may not be the correct answer.
++
++
+ # RESPONSE FROMAT # 
+ For each task input, your response should contain:
+ 1. One analysis of the task and the current environment, reasoning to determine the next action (prefix "Thought: ").
+diff --git a/methods/spider-agent-lite/spider_agent/images/spider_agent-image/Dockerfile b/methods/spider-agent-lite/spider_agent/images/spider_agent-image/Dockerfile
+index ae1b73de..a20e1e23 100644
+--- a/methods/spider-agent-lite/spider_agent/images/spider_agent-image/Dockerfile
++++ b/methods/spider-agent-lite/spider_agent/images/spider_agent-image/Dockerfile
+@@ -17,7 +17,8 @@ RUN apt-get update && apt-get install -y \
+ # Upgrade pip and install Python packages
+ RUN pip install --upgrade pip
+ 
+-RUN pip install google-cloud-bigquery pyarrow db-dtypes pandas matplotlib scikit-learn seaborn numpy scipy statsmodels xgboost plotly tabulate snowflake-connector-python duckdb openpyxl
++# CoReLaTTe: pandas and numpy pinned to the versions of the gold pipeline (requirements.txt)
++RUN pip install google-cloud-bigquery pyarrow db-dtypes pandas==2.3.3 matplotlib scikit-learn seaborn numpy==2.3.3 scipy statsmodels xgboost plotly tabulate snowflake-connector-python duckdb openpyxl
+ RUN pip install dbt-duckdb
+ # Set the default command to run when starting the container
+ CMD ["/bin/bash"]

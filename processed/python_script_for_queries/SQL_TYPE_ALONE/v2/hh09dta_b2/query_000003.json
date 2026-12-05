@@ -1,0 +1,175 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n2",
+      "operation": "filter",
+      "input": "n1",
+      "conditions": [
+        {
+          "column": "edad",
+          "operator": ">=",
+          "value": 18.0
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "groupby",
+      "input": "n2",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "ls",
+          "function": "count",
+          "alias": "n_adults_18plus"
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "operation": "scan",
+      "table": "ii_ah"
+    },
+    {
+      "id": "n5",
+      "operation": "filter",
+      "input": "n4",
+      "conditions": [
+        {
+          "column": "ah04e_1",
+          "operator": "=",
+          "value": 1.0
+        },
+        {
+          "column": "ah04e_2",
+          "operator": ">",
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": "n6",
+      "operation": "groupby",
+      "input": "n5",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "ah04e_2",
+          "function": "max",
+          "alias": "electronics_value"
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "operation": "scan",
+      "table": "ii_vlh"
+    },
+    {
+      "id": "n8",
+      "operation": "filter",
+      "input": "n7",
+      "conditions": [
+        {
+          "column": "vlh18a",
+          "operator": "=",
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": "n9",
+      "operation": "join",
+      "left_input": "n3",
+      "right_input": "n6",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n10",
+      "operation": "join",
+      "left_input": "n9",
+      "right_input": "n8",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n11",
+      "operation": "groupby",
+      "input": "n10",
+      "by": [
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "electronics_value",
+          "function": "count",
+          "alias": "n_households"
+        },
+        {
+          "column": "electronics_value",
+          "function": "mean",
+          "alias": "avg_electronics_value"
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "operation": "groupby",
+      "input": "n10",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "electronics_value",
+          "function": "mean",
+          "alias": "global_avg_electronics_value"
+        }
+      ]
+    },
+    {
+      "id": "n13",
+      "operation": "scalar_filter",
+      "input": "n11",
+      "column": "avg_electronics_value",
+      "operator": ">",
+      "scalar_input": "n12",
+      "scalar_column": "global_avg_electronics_value"
+    },
+    {
+      "id": "n14",
+      "operation": "sort",
+      "input": "n13",
+      "by": "avg_electronics_value",
+      "ascending": false
+    },
+    {
+      "id": "n15",
+      "operation": "select",
+      "input": "n14",
+      "columns": [
+        "ent",
+        "n_households",
+        "avg_electronics_value"
+      ]
+    },
+    {
+      "id": "n16",
+      "operation": "limit",
+      "input": "n15",
+      "n": 10
+    }
+  ],
+  "output": "n16"
+}

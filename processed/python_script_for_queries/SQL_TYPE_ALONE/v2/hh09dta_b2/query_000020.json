@@ -1,0 +1,151 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n2",
+      "operation": "select",
+      "input": "n1",
+      "columns": [
+        "folio",
+        "ent"
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "groupby",
+      "input": "n2",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "hh_member_rows"
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "operation": "scan",
+      "table": "ii_inr"
+    },
+    {
+      "id": "n5",
+      "operation": "filter",
+      "input": "n4",
+      "conditions": [
+        {
+          "column": "inr02a",
+          "operator": "=",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": "n6",
+      "operation": "groupby",
+      "input": "n5",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "inr02a",
+          "function": "count",
+          "alias": "dairy_rows"
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "operation": "semi_join",
+      "left_input": "n3",
+      "right_input": "n6",
+      "left_on": "folio",
+      "right_on": "folio"
+    },
+    {
+      "id": "n8",
+      "operation": "scan",
+      "table": "ii_crh"
+    },
+    {
+      "id": "n9",
+      "operation": "filter",
+      "input": "n8",
+      "conditions": [
+        {
+          "column": "crh02_1",
+          "operator": "=",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "operation": "join",
+      "left_input": "n7",
+      "right_input": "n9",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n11",
+      "operation": "groupby",
+      "input": "n10",
+      "by": [
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "ii_crh.crh04_2",
+          "function": "mean",
+          "alias": "avg_debt_amount"
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "operation": "groupby",
+      "input": "n10",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "ii_crh.crh04_2",
+          "function": "mean",
+          "alias": "overall_avg_debt_amount"
+        }
+      ]
+    },
+    {
+      "id": "n13",
+      "operation": "scalar_filter",
+      "input": "n11",
+      "column": "avg_debt_amount",
+      "operator": ">",
+      "scalar_input": "n12",
+      "scalar_column": "overall_avg_debt_amount"
+    },
+    {
+      "id": "n14",
+      "operation": "sort",
+      "input": "n13",
+      "by": "avg_debt_amount",
+      "ascending": false
+    },
+    {
+      "id": "n15",
+      "operation": "limit",
+      "input": "n14",
+      "n": 5
+    }
+  ],
+  "output": "n15"
+}

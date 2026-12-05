@@ -1,0 +1,136 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n2",
+      "operation": "groupby",
+      "input": "n1",
+      "by": [
+        "ent",
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "ls",
+          "function": "count",
+          "alias": "hh_n_individual_rows"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "scan",
+      "table": "ii_inr"
+    },
+    {
+      "id": "n4",
+      "operation": "select",
+      "input": "n3",
+      "columns": [
+        "folio",
+        "inr04f"
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "groupby",
+      "input": "n4",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "inr04f",
+          "function": "sum",
+          "alias": "crafts_qty_last_month"
+        }
+      ]
+    },
+    {
+      "id": "n6",
+      "operation": "join",
+      "left_input": "n2",
+      "right_input": "n5",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n7",
+      "operation": "groupby",
+      "input": "n6",
+      "by": [
+        "ii_portad.ent",
+        "ii_portad.folio"
+      ],
+      "aggregations": [
+        {
+          "column": "crafts_qty_last_month",
+          "function": "sum",
+          "alias": "hh_crafts_qty"
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "operation": "groupby",
+      "input": "n7",
+      "by": [
+        "ii_portad.ent"
+      ],
+      "aggregations": [
+        {
+          "column": "hh_crafts_qty",
+          "function": "max",
+          "alias": "max_hh_crafts_by_ent"
+        }
+      ]
+    },
+    {
+      "id": "n9",
+      "operation": "filter",
+      "input": "n7",
+      "conditions": [
+        {
+          "column": "hh_crafts_qty",
+          "operator": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "operation": "groupby",
+      "input": "n9",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "hh_crafts_qty",
+          "function": "mean",
+          "alias": "global_avg_hh_crafts_qty"
+        }
+      ]
+    },
+    {
+      "id": "n11",
+      "operation": "scalar_filter",
+      "input": "n8",
+      "column": "max_hh_crafts_by_ent",
+      "operator": ">",
+      "scalar_input": "n10",
+      "scalar_column": "global_avg_hh_crafts_qty"
+    },
+    {
+      "id": "n12",
+      "operation": "sort",
+      "input": "n11",
+      "by": "max_hh_crafts_by_ent",
+      "ascending": false
+    }
+  ],
+  "output": "n12"
+}

@@ -1,0 +1,91 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n2",
+      "operation": "groupby",
+      "input": "n1",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "edad",
+          "function": "mean",
+          "alias": "avg_age_per_hh"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "scan",
+      "table": "ii_vlh"
+    },
+    {
+      "id": "n4",
+      "operation": "filter",
+      "input": "n3",
+      "conditions": [
+        {
+          "column": "vlh08a",
+          "operator": "=",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "join",
+      "left_input": "n2",
+      "right_input": "n4",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n6",
+      "operation": "groupby",
+      "input": "n2",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "avg_age_per_hh",
+          "function": "mean",
+          "alias": "global_avg_age"
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "operation": "scalar_filter",
+      "input": "n5",
+      "column": "avg_age_per_hh",
+      "operator": ">",
+      "scalar_input": "n6",
+      "scalar_column": "global_avg_age"
+    },
+    {
+      "id": "n8",
+      "operation": "groupby",
+      "input": "n7",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "num_hh"
+        },
+        {
+          "column": "avg_age_per_hh",
+          "function": "mean",
+          "alias": "mean_avg_age"
+        }
+      ]
+    }
+  ],
+  "output": "n8"
+}

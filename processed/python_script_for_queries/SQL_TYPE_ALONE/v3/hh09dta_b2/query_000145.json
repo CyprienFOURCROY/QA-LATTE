@@ -1,0 +1,122 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n2",
+      "operation": "groupby",
+      "input": "n1",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "edad",
+          "function": "mean",
+          "alias": "avg_age_per_hh"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "scan",
+      "table": "ii_vlh"
+    },
+    {
+      "id": "n4",
+      "operation": "filter",
+      "input": "n3",
+      "conditions": [
+        {
+          "column": "vlh04",
+          "operator": "in",
+          "value": [
+            1.0,
+            2.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "select",
+      "input": "n4",
+      "columns": [
+        "folio"
+      ]
+    },
+    {
+      "id": "n6",
+      "operation": "scan",
+      "table": "ii_crh"
+    },
+    {
+      "id": "n7",
+      "operation": "filter",
+      "input": "n6",
+      "conditions": [
+        {
+          "column": "crh02_1",
+          "operator": "=",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "operation": "select",
+      "input": "n7",
+      "columns": [
+        "folio"
+      ]
+    },
+    {
+      "id": "n9",
+      "operation": "semi_join",
+      "left_input": "n2",
+      "right_input": "n5",
+      "left_on": "folio",
+      "right_on": "folio"
+    },
+    {
+      "id": "n10",
+      "operation": "semi_join",
+      "left_input": "n9",
+      "right_input": "n8",
+      "left_on": "folio",
+      "right_on": "folio"
+    },
+    {
+      "id": "n11",
+      "operation": "groupby",
+      "input": "n10",
+      "by": [
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "avg_age_per_hh",
+          "function": "mean",
+          "alias": "state_avg_hh_age"
+        },
+        {
+          "column": "folio",
+          "function": "count",
+          "alias": "n_qualifying_hh"
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "operation": "sort",
+      "input": "n11",
+      "by": "state_avg_hh_age",
+      "ascending": false
+    }
+  ],
+  "output": "n12"
+}

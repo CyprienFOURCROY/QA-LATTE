@@ -1,0 +1,100 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n2",
+      "operation": "groupby",
+      "input": "n1",
+      "by": [
+        "folio",
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "edad",
+          "function": "mean",
+          "alias": "avg_age_hh"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "operation": "scan",
+      "table": "ii_crh"
+    },
+    {
+      "id": "n4",
+      "operation": "filter",
+      "input": "n3",
+      "conditions": [
+        {
+          "column": "crh02_1",
+          "operator": "=",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "groupby",
+      "input": "n4",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "crh02_2",
+          "function": "mean",
+          "alias": "debt_amt"
+        }
+      ]
+    },
+    {
+      "id": "n6",
+      "operation": "join",
+      "left_input": "n2",
+      "right_input": "n5",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n7",
+      "operation": "groupby",
+      "input": "n6",
+      "by": [
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "avg_age_hh",
+          "function": "mean",
+          "alias": "state_avg_age"
+        },
+        {
+          "column": "debt_amt",
+          "function": "mean",
+          "alias": "state_avg_debt"
+        }
+      ]
+    },
+    {
+      "id": "n8",
+      "operation": "sort",
+      "input": "n7",
+      "by": "state_avg_debt",
+      "ascending": false
+    },
+    {
+      "id": "n9",
+      "operation": "limit",
+      "input": "n8",
+      "n": 5
+    }
+  ],
+  "output": "n9"
+}

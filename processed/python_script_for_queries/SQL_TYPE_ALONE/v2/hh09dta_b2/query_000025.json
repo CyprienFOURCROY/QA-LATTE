@@ -1,0 +1,139 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "operation": "scan",
+      "table": "ii_portad"
+    },
+    {
+      "id": "n3",
+      "operation": "filter",
+      "input": "n1",
+      "conditions": [
+        {
+          "column": "edad",
+          "operator": ">=",
+          "value": 18
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "operation": "groupby",
+      "input": "n3",
+      "by": [
+        "folio"
+      ],
+      "aggregations": [
+        {
+          "column": "ls",
+          "function": "count",
+          "alias": "adult_count"
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "operation": "scan",
+      "table": "ii_in"
+    },
+    {
+      "id": "n6",
+      "operation": "filter",
+      "input": "n5",
+      "conditions": [
+        {
+          "column": "in03a",
+          "operator": "=",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "n7",
+      "operation": "select",
+      "input": "n6",
+      "columns": [
+        "folio",
+        "in02a10"
+      ]
+    },
+    {
+      "id": "n8",
+      "operation": "semi_join",
+      "left_input": "n7",
+      "right_input": "n4",
+      "left_on": "folio",
+      "right_on": "folio"
+    },
+    {
+      "id": "n9",
+      "operation": "join",
+      "left_input": "n8",
+      "right_input": "n1",
+      "left_on": "folio",
+      "right_on": "folio",
+      "join_type": "inner"
+    },
+    {
+      "id": "n10",
+      "operation": "groupby",
+      "input": "n9",
+      "by": [
+        "ent"
+      ],
+      "aggregations": [
+        {
+          "column": "in02a10",
+          "function": "mean",
+          "alias": "state_mean_in02a10"
+        },
+        {
+          "column": "ii_in.folio",
+          "function": "count",
+          "alias": "n_households"
+        }
+      ]
+    },
+    {
+      "id": "n11",
+      "operation": "groupby",
+      "input": "n9",
+      "by": [],
+      "aggregations": [
+        {
+          "column": "in02a10",
+          "function": "mean",
+          "alias": "global_mean_in02a10"
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "operation": "scalar_filter",
+      "input": "n10",
+      "column": "state_mean_in02a10",
+      "operator": ">=",
+      "scalar_input": "n11",
+      "scalar_column": "global_mean_in02a10"
+    },
+    {
+      "id": "n13",
+      "operation": "sort",
+      "input": "n12",
+      "by": "state_mean_in02a10",
+      "ascending": false
+    },
+    {
+      "id": "n14",
+      "operation": "select",
+      "input": "n13",
+      "columns": [
+        "ent",
+        "state_mean_in02a10",
+        "n_households"
+      ]
+    }
+  ],
+  "output": "n14"
+}
