@@ -10,6 +10,12 @@ Unlike traditional benchmark construction approaches that rely heavily on manual
 The repository also includes pipelines for evaluating agents on the generated benchmarks with several LLMs: a one-prompt baseline derived from the SemEval-8 (ITUNLP) agent, the same baseline with ITUNLP's error-feedback loop, the SemEval-8 agent itself, the OpenHands agent. This evaluation is independent of the benchmark generation step.
 
 
+## Video overview
+
+[![QA-LATTE in 2 minutes: the task, the methodology, the v3 benchmark and the agent results](docs/qa_latte_overview_poster.png)](docs/qa_latte_overview.mp4)
+
+A 2-minute overview ([`docs/qa_latte_overview.mp4`](docs/qa_latte_overview.mp4)): the task, the plan-first methodology, the prompt generator, a real v3 query, the agent results on v3 (one prompt, loop error, OpenHands), and what comes next.
+
 ---
 
 # Overview
@@ -322,7 +328,7 @@ viewer/       Flask app to browse queries, plans, answers and verdicts
 tests/        unit and end-to-end tests (LLM calls mocked)
 raw_data/     MxFLS tables, codebooks, table_metadata.json
 processed/    benchmark CSVs, plans, compiled scripts, gold answers, logs
-reports/      analyses of question wording issues
+docs/         overview video
 ```
 
 Shared core (`src/model/QA_LATTE/QueryGeneration/SQL_TYPE_ALONE/`):
