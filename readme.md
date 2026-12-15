@@ -2,13 +2,13 @@
 
 **QA-LATTE (Question Answering on Large Tables and Text)** is a methodology for building, with the help of AI, benchmarks for tabular question answering enriched with textual context.
 
-Developed as part of a Master's thesis, QA-LATTE automatically generates benchmark questions, executable solutions, and ground-truth answers from real-world datasets. The framework aims to provide a systematic way of evaluating how effectively LLM agents can reason over structured data using relational operations, statistical methods, and multi-step analytical workflows.
+QA-LATTE automatically generates benchmark questions, executable solutions, and ground-truth answers from real-world datasets. 
+The framework aims to provide a systematic way of evaluating how effectively LLM agents can reason over structured data using relational operations, statistical methods, and multi-step analytical workflows.
 
 Unlike traditional benchmark construction approaches that rely heavily on manual annotation, QA-LATTE generates benchmark instances automatically through structured query plans that can be validated, executed, and reproduced. **The LLM only writes the query plan.** The pandas code, the gold answer *and the question* are all derived from the validated plan by fixed rules, so the question always asks for exactly what the gold answer contains.
 
 The repository also includes pipelines for evaluating agents on the generated benchmarks with several LLMs: a one-prompt baseline derived from the SemEval-8 (ITUNLP) agent, the same baseline with ITUNLP's error-feedback loop, the SemEval-8 agent itself, the OpenHands agent, and Spider-Agent. This evaluation is independent of the benchmark generation step.
 
-QA-LATTE is a fork of CoReLaTTe (Complex Request over Large Tabular and Textual Data). In CoReLaTTe the LLM wrote the question and the query plan in the same call, and a second LLM call paraphrased the plan; neither question was guaranteed to match what the executed plan computes. QA-LATTE generates the plan first and derives the question from it deterministically.
 
 ---
 
