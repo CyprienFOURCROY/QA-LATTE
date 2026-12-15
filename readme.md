@@ -12,9 +12,9 @@ The repository also includes pipelines for evaluating agents on the generated be
 
 ## Video overview
 
-[![QA-LATTE in 2 minutes: the task, the methodology, the v3 benchmark and the agent results](docs/qa_latte_overview_poster.png)](docs/qa_latte_overview.mp4)
+[![QA-LATTE in 2 minutes: the task, the methodology, the v3 benchmark and the agent results](docs/qa_latte_overview_poster.png)](https://drive.google.com/file/d/1WS4h0zMmhh0HeomUI4E1oUzgNssxv8Ez/view?usp=sharing)
 
-A 2-minute overview ([`docs/qa_latte_overview.mp4`](docs/qa_latte_overview.mp4)): the task, the plan-first methodology, the prompt generator, a real v3 query, the agent results on v3 (one prompt, loop error, OpenHands), and what comes next.
+A 2-minute overview: the task, the plan-first methodology, the prompt generator, a real v3 query, the agent results on v3 (one prompt, loop error, OpenHands), and what comes next. **[Watch it on Google Drive](https://drive.google.com/file/d/1WS4h0zMmhh0HeomUI4E1oUzgNssxv8Ez/view?usp=sharing)**, or download it from this repository: [`docs/qa_latte_overview.mp4`](docs/qa_latte_overview.mp4).
 
 ---
 
