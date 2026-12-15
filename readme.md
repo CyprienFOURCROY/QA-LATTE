@@ -7,7 +7,7 @@ The framework aims to provide a systematic way of evaluating how effectively LLM
 
 Unlike traditional benchmark construction approaches that rely heavily on manual annotation, QA-LATTE generates benchmark instances automatically through structured query plans that can be validated, executed, and reproduced. **The LLM only writes the query plan.** The pandas code, the gold answer *and the question* are all derived from the validated plan by fixed rules, so the question always asks for exactly what the gold answer contains.
 
-The repository also includes pipelines for evaluating agents on the generated benchmarks with several LLMs: a one-prompt baseline derived from the SemEval-8 (ITUNLP) agent, the same baseline with ITUNLP's error-feedback loop, the SemEval-8 agent itself, the OpenHands agent, and Spider-Agent. This evaluation is independent of the benchmark generation step.
+The repository also includes pipelines for evaluating agents on the generated benchmarks with several LLMs: a one-prompt baseline derived from the SemEval-8 (ITUNLP) agent, the same baseline with ITUNLP's error-feedback loop, the SemEval-8 agent itself, the OpenHands agent. This evaluation is independent of the benchmark generation step.
 
 
 ---
